@@ -655,7 +655,7 @@ This specification is part of a flight simulator cockpit project.
 
 ## Contributors
 
-- Design & Specification: [Your Name]
+- Design & Specification: Graham Horne
 - Implementation: TBD
 - Testing: TBD
 
