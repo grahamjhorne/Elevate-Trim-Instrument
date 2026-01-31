@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Elevator Trim Indicator - Documentation Images</title>
+    <style>
+        body {
+            margin: 40px;
+            background: #1a1a1a;
+            font-family: 'Helvetica', Arial, sans-serif;
+            color: #fff;
+        }
+        .container {
+            display: flex;
+            gap: 40px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+        .indicator-box {
+            background: #2a2a2a;
+            padding: 20px;
+            border-radius: 10px;
+            text-align: center;
+        }
+        canvas {
+            border: 2px solid #444;
+            image-rendering: pixelated;
+            display: block;
+            margin: 0 auto 10px auto;
+        }
+        .label {
+            font-size: 16px;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+        .value {
+            font-size: 14px;
+            color: #888;
+        }
+        h1 {
+            text-align: center;
+            margin-bottom: 40px;
+        }
+    </style>
+</head>
+<body>
+    <h1>Elevator Trim Indicator - Reference Images</h1>
+    <div class="container">
+        <div class="indicator-box">
+            <div class="label">Full Nose Down</div>
+            <canvas id="canvas1" width="48" height="215"></canvas>
+            <div class="value">Trim: -1.00</div>
+        </div>
+        <div class="indicator-box">
+            <div class="label">Neutral (Take-off)</div>
+            <canvas id="canvas2" width="48" height="215"></canvas>
+            <div class="value">Trim: 0.00</div>
+        </div>
+        <div class="indicator-box">
+            <div class="label">Full Nose Up</div>
+            <canvas id="canvas3" width="48" height="215"></canvas>
+            <div class="value">Trim: +1.00</div>
+        </div>
+    </div>
+
+    <script>
+        const WIDTH = 48;
+        const HEIGHT = 215;
+        const TOP_MARGIN = 12;
+        const BOTTOM_MARGIN = 12;
+        const SCALE_HEIGHT = HEIGHT - TOP_MARGIN - BOTTOM_MARGIN;
+        const CENTER_Y = TOP_MARGIN + SCALE_HEIGHT / 2;
+        const HALF_INCREMENTS = 6;
+        const INCREMENT_SPACING = (SCALE_HEIGHT / 2) / HALF_INCREMENTS;
+
+        function drawIndicator(ctx, trimValue) {
+            // Clear canvas - black background
+            ctx.fillStyle = '#000000';
+            ctx.fillRect(0, 0, WIDTH, HEIGHT);
+
+            // Draw scale increments
+            drawScale(ctx);
+
+            // Draw text labels
+            drawLabels(ctx);
+
+            // Draw pointer
+            drawPointer(ctx, trimValue);
+        }
+
+        function drawScale(ctx) {
+            // Draw increments from center upward (NOSE DOWN, -1)
+            for (let i = 0; i <= HALF_INCREMENTS; i++) {
+                const y = CENTER_Y - (i * INCREMENT_SPACING);
+                const isMajor = (i % 2 === 0);
+                drawIncrement(ctx, y, isMajor, i === 0);
+            }
+
+            // Draw increments from center downward (NOSE UP, +1)
+            for (let i = 1; i <= HALF_INCREMENTS; i++) {
+                const y = CENTER_Y + (i * INCREMENT_SPACING);
+                const isMajor = (i % 2 === 0);
+                drawIncrement(ctx, y, isMajor, false);
+            }
+        }
+
+        function drawIncrement(ctx, y, isMajor, isCenter) {
+            const lineStartX = isCenter ? 10 : 0;
+            const lineLength = isCenter ? 28 : (isMajor ? 18 : 12);
+            const lineWidth = isCenter ? 3 : (isMajor ? 2 : 1);
+            
+            // Bottom shadow
+            ctx.strokeStyle = '#000000';
+            ctx.lineWidth = lineWidth + 1;
+            ctx.beginPath();
+            ctx.moveTo(lineStartX, y + 2);
+            ctx.lineTo(lineStartX + lineLength, y + 2);
+            ctx.stroke();
+
+            // Dark edge
+            ctx.strokeStyle = isCenter ? '#555555' : '#333333';
+            ctx.lineWidth = lineWidth + 1;
+            ctx.beginPath();
+            ctx.moveTo(lineStartX, y + 1);
+            ctx.lineTo(lineStartX + lineLength, y + 1);
+            ctx.stroke();
+
+            // Main body with gradient
+            const gradient = ctx.createLinearGradient(lineStartX, y - 1, lineStartX, y + 1);
+            gradient.addColorStop(0, '#FFFFFF');
+            gradient.addColorStop(0.5, isMajor ? '#DDDDDD' : '#BBBBBB');
+            gradient.addColorStop(1, isMajor ? '#999999' : '#777777');
+            
+            ctx.strokeStyle = gradient;
+            ctx.lineWidth = lineWidth;
+            ctx.beginPath();
+            ctx.moveTo(lineStartX, y);
+            ctx.lineTo(lineStartX + lineLength, y);
+            ctx.stroke();
+
+            // Top highlight
+            ctx.strokeStyle = '#FFFFFF';
+            ctx.globalAlpha = 0.8;
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(lineStartX, y - 1);
+            ctx.lineTo(lineStartX + lineLength, y - 1);
+            ctx.stroke();
+            ctx.globalAlpha = 1.0;
+
+            // Draw "N" at center
+            if (isCenter) {
+                ctx.font = 'bold 11px Helvetica';
+                ctx.textAlign = 'left';
+                ctx.textBaseline = 'middle';
+                
+                ctx.fillStyle = '#000000';
+                ctx.fillText('N', 1, y + 1.5);
+                ctx.fillStyle = '#666666';
+                ctx.fillText('N', 1, y + 1);
+                ctx.fillStyle = '#FFFFFF';
+                ctx.fillText('N', 1, y);
+                ctx.globalAlpha = 0.6;
+                ctx.fillText('N', 1, y - 0.5);
+                ctx.globalAlpha = 1.0;
+            }
+        }
+
+        function drawLabels(ctx) {
+            ctx.textAlign = 'center';
+            ctx.font = 'bold 8px Helvetica';
+            
+            // NOSE DOWN at top
+            ctx.fillStyle = '#000000';
+            ctx.fillText('NOSE DOWN', WIDTH / 2, 6);
+            ctx.fillStyle = '#555555';
+            ctx.fillText('NOSE DOWN', WIDTH / 2, 5.5);
+            ctx.fillStyle = '#FFFFFF';
+            ctx.fillText('NOSE DOWN', WIDTH / 2, 5);
+            ctx.globalAlpha = 0.5;
+            ctx.fillText('NOSE DOWN', WIDTH / 2, 4.5);
+            ctx.globalAlpha = 1.0;
+
+            // NOSE UP at bottom
+            ctx.fillStyle = '#000000';
+            ctx.fillText('NOSE UP', WIDTH / 2, HEIGHT - 4);
+            ctx.fillStyle = '#555555';
+            ctx.fillText('NOSE UP', WIDTH / 2, HEIGHT - 4.5);
+            ctx.fillStyle = '#FFFFFF';
+            ctx.fillText('NOSE UP', WIDTH / 2, HEIGHT - 5);
+            ctx.globalAlpha = 0.5;
+            ctx.fillText('NOSE UP', WIDTH / 2, HEIGHT - 5.5);
+            ctx.globalAlpha = 1.0;
+        }
+
+        function drawPointer(ctx, trimValue) {
+            const triangleWidth = 22;
+            const triangleHeight = 19;
+            
+            const halfRange = CENTER_Y - triangleHeight / 2;
+            const pointerY = CENTER_Y + (trimValue * halfRange);
+            
+            const x1 = WIDTH;
+            const y1 = pointerY - triangleHeight / 2;
+            const x2 = WIDTH;
+            const y2 = pointerY + triangleHeight / 2;
+            const x3 = WIDTH - triangleWidth;
+            const y3 = pointerY;
+
+            // Deep shadow
+            ctx.fillStyle = '#000000';
+            ctx.beginPath();
+            ctx.moveTo(x1 + 1, y1 + 2);
+            ctx.lineTo(x2 + 1, y2 + 2);
+            ctx.lineTo(x3 + 1, y3 + 2);
+            ctx.closePath();
+            ctx.fill();
+
+            // Medium shadow
+            ctx.fillStyle = '#222222';
+            ctx.beginPath();
+            ctx.moveTo(x1, y1 + 1);
+            ctx.lineTo(x2, y2 + 1);
+            ctx.lineTo(x3, y3 + 1);
+            ctx.closePath();
+            ctx.fill();
+
+            // Dark bottom face
+            const bottomGradient = ctx.createLinearGradient(x3, y2, WIDTH, y2);
+            bottomGradient.addColorStop(0, '#555555');
+            bottomGradient.addColorStop(1, '#666666');
+            ctx.fillStyle = bottomGradient;
+            ctx.beginPath();
+            ctx.moveTo(x2, y2);
+            ctx.lineTo(x3, y3);
+            ctx.lineTo(x3, y3 + 1);
+            ctx.lineTo(x2, y2 + 1);
+            ctx.closePath();
+            ctx.fill();
+
+            // Main triangle body
+            const mainGradient = ctx.createLinearGradient(x3, y1, x3, y2);
+            mainGradient.addColorStop(0, '#FFFFFF');
+            mainGradient.addColorStop(0.2, '#EEEEEE');
+            mainGradient.addColorStop(0.5, '#CCCCCC');
+            mainGradient.addColorStop(0.8, '#AAAAAA');
+            mainGradient.addColorStop(1, '#888888');
+            
+            ctx.fillStyle = mainGradient;
+            ctx.beginPath();
+            ctx.moveTo(x1, y1);
+            ctx.lineTo(x2, y2);
+            ctx.lineTo(x3, y3);
+            ctx.closePath();
+            ctx.fill();
+
+            // Top face highlight
+            const topGradient = ctx.createLinearGradient(x3, y1, WIDTH, y1);
+            topGradient.addColorStop(0, '#DDDDDD');
+            topGradient.addColorStop(1, '#FFFFFF');
+            ctx.fillStyle = topGradient;
+            ctx.beginPath();
+            ctx.moveTo(x1, y1);
+            ctx.lineTo(x3, y3);
+            ctx.lineTo(x3, y3 - 1);
+            ctx.lineTo(x1, y1 - 1);
+            ctx.closePath();
+            ctx.fill();
+
+            // Top edge highlight
+            ctx.strokeStyle = '#FFFFFF';
+            ctx.lineWidth = 1.5;
+            ctx.globalAlpha = 0.9;
+            ctx.beginPath();
+            ctx.moveTo(x1, y1 - 1);
+            ctx.lineTo(x3 - 1, y3);
+            ctx.stroke();
+            ctx.globalAlpha = 1.0;
+
+            // Bottom edge
+            ctx.strokeStyle = '#333333';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(x2, y2 + 1);
+            ctx.lineTo(x3 + 1, y3);
+            ctx.stroke();
+
+            // Outline
+            ctx.strokeStyle = '#666666';
+            ctx.lineWidth = 0.5;
+            ctx.beginPath();
+            ctx.moveTo(x1, y1);
+            ctx.lineTo(x2, y2);
+            ctx.lineTo(x3, y3);
+            ctx.closePath();
+            ctx.stroke();
+        }
+
+        // Draw all three states
+        const canvas1 = document.getElementById('canvas1');
+        const ctx1 = canvas1.getContext('2d');
+        drawIndicator(ctx1, -1.0);  // Full nose down
+
+        const canvas2 = document.getElementById('canvas2');
+        const ctx2 = canvas2.getContext('2d');
+        drawIndicator(ctx2, 0.0);   // Neutral
+
+        const canvas3 = document.getElementById('canvas3');
+        const ctx3 = canvas3.getContext('2d');
+        drawIndicator(ctx3, 1.0);   // Full nose up
+    </script>
+</body>
+</html>

@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Elevator Trim Indicator</title>
+    <style>
+        body {
+            margin: 20px;
+            background: #2a2a2a;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            font-family: 'Helvetica', Arial, sans-serif;
+        }
+        .container {
+            background: #1a1a1a;
+            padding: 20px;
+            border-radius: 10px;
+        }
+        canvas {
+            border: 2px solid #444;
+            image-rendering: pixelated;
+        }
+        .controls {
+            margin-top: 20px;
+            text-align: center;
+        }
+        input[type="range"] {
+            width: 300px;
+        }
+        .value-display {
+            color: #fff;
+            margin-top: 10px;
+            font-size: 18px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <canvas id="trimDisplay" width="48" height="215"></canvas>
+        <div class="controls">
+            <input type="range" id="trimValue" min="-1" max="1" step="0.01" value="0">
+            <div class="value-display">Trim: <span id="valueText">0.00</span></div>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('trimDisplay');
+        const ctx = canvas.getContext('2d');
+        const trimSlider = document.getElementById('trimValue');
+        const valueText = document.getElementById('valueText');
+
+        const WIDTH = 48;
+        const HEIGHT = 215;
+        
+        // Scale positions
+        const TOP_MARGIN = 12;
+        const BOTTOM_MARGIN = 12;
+        const SCALE_HEIGHT = HEIGHT - TOP_MARGIN - BOTTOM_MARGIN;
+        const CENTER_Y = TOP_MARGIN + SCALE_HEIGHT / 2;
+        
+        // 6 increments per half (3 major, 3 minor)
+        const HALF_INCREMENTS = 6;
+        const INCREMENT_SPACING = (SCALE_HEIGHT / 2) / HALF_INCREMENTS;
+
+        function drawIndicator(trimValue) {
+            // Clear canvas - black background
+            ctx.fillStyle = '#000000';
+            ctx.fillRect(0, 0, WIDTH, HEIGHT);
+
+            // Draw scale increments
+            drawScale();
+
+            // Draw text labels
+            drawLabels();
+
+            // Draw pointer
+            drawPointer(trimValue);
+        }
+
+        function drawScale() {
+            // Draw increments from center upward (NOSE DOWN, -1)
+            for (let i = 0; i <= HALF_INCREMENTS; i++) {
+                const y = CENTER_Y - (i * INCREMENT_SPACING);
+                const isMajor = (i % 2 === 0); // 0, 2, 4, 6 are major
+                drawIncrement(y, isMajor, i === 0);
+            }
+
+            // Draw increments from center downward (NOSE UP, +1)
+            for (let i = 1; i <= HALF_INCREMENTS; i++) {
+                const y = CENTER_Y + (i * INCREMENT_SPACING);
+                const isMajor = (i % 2 === 0); // 2, 4, 6 are major
+                drawIncrement(y, isMajor, false);
+            }
+        }
+
+        function drawIncrement(y, isMajor, isCenter) {
+            const lineStartX = isCenter ? 10 : 0; // N takes up left side for center line
+            const lineLength = isCenter ? 28 : (isMajor ? 18 : 12);
+            const lineWidth = isCenter ? 3 : (isMajor ? 2 : 1);
+            
+            // Enhanced 3D effect for raised bars
+            // Bottom shadow (darkest)
+            ctx.strokeStyle = '#000000';
+            ctx.lineWidth = lineWidth + 1;
+            ctx.beginPath();
+            ctx.moveTo(lineStartX, y + 2);
+            ctx.lineTo(lineStartX + lineLength, y + 2);
+            ctx.stroke();
+
+            // Dark edge
+            ctx.strokeStyle = isCenter ? '#555555' : '#333333';
+            ctx.lineWidth = lineWidth + 1;
+            ctx.beginPath();
+            ctx.moveTo(lineStartX, y + 1);
+            ctx.lineTo(lineStartX + lineLength, y + 1);
+            ctx.stroke();
+
+            // Main body with gradient for 3D roundness
+            const gradient = ctx.createLinearGradient(lineStartX, y - 1, lineStartX, y + 1);
+            gradient.addColorStop(0, '#FFFFFF');
+            gradient.addColorStop(0.5, isMajor ? '#DDDDDD' : '#BBBBBB');
+            gradient.addColorStop(1, isMajor ? '#999999' : '#777777');
+            
+            ctx.strokeStyle = gradient;
+            ctx.lineWidth = lineWidth;
+            ctx.beginPath();
+            ctx.moveTo(lineStartX, y);
+            ctx.lineTo(lineStartX + lineLength, y);
+            ctx.stroke();
+
+            // Top highlight (brightest edge)
+            ctx.strokeStyle = '#FFFFFF';
+            ctx.globalAlpha = 0.8;
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(lineStartX, y - 1);
+            ctx.lineTo(lineStartX + lineLength, y - 1);
+            ctx.stroke();
+            ctx.globalAlpha = 1.0;
+
+            // Draw "N" at center on left boundary
+            if (isCenter) {
+                ctx.fillStyle = '#FFFFFF';
+                ctx.font = 'bold 11px Helvetica'; // Increased from 9px (20% larger, rounded)
+                ctx.textAlign = 'left';
+                ctx.textBaseline = 'middle';
+                
+                // 3D text effect - darker shadow offset
+                ctx.fillStyle = '#000000';
+                ctx.fillText('N', 1, y + 1.5);
+                
+                // Medium shadow
+                ctx.fillStyle = '#666666';
+                ctx.fillText('N', 1, y + 1);
+                
+                // Main bright text
+                ctx.fillStyle = '#FFFFFF';
+                ctx.fillText('N', 1, y);
+                
+                // Top highlight
+                ctx.globalAlpha = 0.6;
+                ctx.fillStyle = '#FFFFFF';
+                ctx.fillText('N', 1, y - 0.5);
+                ctx.globalAlpha = 1.0;
+            }
+        }
+
+        function drawLabels() {
+            ctx.textAlign = 'center';
+            
+            // Try to fit "NOSE DOWN" - if too tight, just use "DOWN"
+            const useFullText = WIDTH >= 45; // Threshold for full text
+            
+            if (useFullText) {
+                ctx.font = 'bold 8px Helvetica'; // Increased to better fill width (from 7px)
+                
+                // NOSE DOWN at top (-1 = 100% nose down trim) with enhanced 3D
+                // Deep shadow
+                ctx.fillStyle = '#000000';
+                ctx.fillText('NOSE DOWN', WIDTH / 2, 6);
+                // Medium shadow
+                ctx.fillStyle = '#555555';
+                ctx.fillText('NOSE DOWN', WIDTH / 2, 5.5);
+                // Main text
+                ctx.fillStyle = '#FFFFFF';
+                ctx.fillText('NOSE DOWN', WIDTH / 2, 5);
+                // Highlight
+                ctx.globalAlpha = 0.5;
+                ctx.fillText('NOSE DOWN', WIDTH / 2, 4.5);
+                ctx.globalAlpha = 1.0;
+
+                // NOSE UP at bottom (+1 = 100% nose up trim) with enhanced 3D
+                // Deep shadow
+                ctx.fillStyle = '#000000';
+                ctx.fillText('NOSE UP', WIDTH / 2, HEIGHT - 4);
+                // Medium shadow
+                ctx.fillStyle = '#555555';
+                ctx.fillText('NOSE UP', WIDTH / 2, HEIGHT - 4.5);
+                // Main text
+                ctx.fillStyle = '#FFFFFF';
+                ctx.fillText('NOSE UP', WIDTH / 2, HEIGHT - 5);
+                // Highlight
+                ctx.globalAlpha = 0.5;
+                ctx.fillText('NOSE UP', WIDTH / 2, HEIGHT - 5.5);
+                ctx.globalAlpha = 1.0;
+            } else {
+                ctx.font = 'bold 10px Helvetica'; // Increased for better visibility
+                
+                // DOWN at top with enhanced 3D
+                ctx.fillStyle = '#000000';
+                ctx.fillText('DOWN', WIDTH / 2, 6);
+                ctx.fillStyle = '#555555';
+                ctx.fillText('DOWN', WIDTH / 2, 5.5);
+                ctx.fillStyle = '#FFFFFF';
+                ctx.fillText('DOWN', WIDTH / 2, 5);
+                ctx.globalAlpha = 0.5;
+                ctx.fillText('DOWN', WIDTH / 2, 4.5);
+                ctx.globalAlpha = 1.0;
+
+                // UP at bottom with enhanced 3D
+                ctx.fillStyle = '#000000';
+                ctx.fillText('UP', WIDTH / 2, HEIGHT - 4);
+                ctx.fillStyle = '#555555';
+                ctx.fillText('UP', WIDTH / 2, HEIGHT - 4.5);
+                ctx.fillStyle = '#FFFFFF';
+                ctx.fillText('UP', WIDTH / 2, HEIGHT - 5);
+                ctx.globalAlpha = 0.5;
+                ctx.fillText('UP', WIDTH / 2, HEIGHT - 5.5);
+                ctx.globalAlpha = 1.0;
+            }
+        }
+
+        function drawPointer(trimValue) {
+            // Triangle dimensions - 20% larger, equilateral-ish, less than 50% width
+            const triangleWidth = 22; // ~46% of display width (was 18, now 21.6 rounded to 22)
+            const triangleHeight = 19; // (was 16, now 19.2 rounded to 19)
+            
+            // Map trim value to Y position with exact mapping for full range
+            // -1.00 (100% nose down) = top extreme (50% pointer visible at y = triangleHeight/2)
+            // 0.00 (neutral) = center (y = CENTER_Y)
+            // +1.00 (100% nose up) = bottom extreme (50% pointer visible at y = HEIGHT - triangleHeight/2)
+            const halfRange = CENTER_Y - triangleHeight / 2;
+            const pointerY = CENTER_Y + (trimValue * halfRange);
+            
+            // Triangle vertices (base on right edge, pointing left)
+            const x1 = WIDTH;           // right top
+            const y1 = pointerY - triangleHeight / 2;
+            const x2 = WIDTH;           // right bottom
+            const y2 = pointerY + triangleHeight / 2;
+            const x3 = WIDTH - triangleWidth; // left point
+            const y3 = pointerY;
+
+            // Enhanced 3D triangle with multiple layers
+            
+            // Deep shadow at bottom
+            ctx.fillStyle = '#000000';
+            ctx.beginPath();
+            ctx.moveTo(x1 + 1, y1 + 2);
+            ctx.lineTo(x2 + 1, y2 + 2);
+            ctx.lineTo(x3 + 1, y3 + 2);
+            ctx.closePath();
+            ctx.fill();
+
+            // Medium shadow
+            ctx.fillStyle = '#222222';
+            ctx.beginPath();
+            ctx.moveTo(x1, y1 + 1);
+            ctx.lineTo(x2, y2 + 1);
+            ctx.lineTo(x3, y3 + 1);
+            ctx.closePath();
+            ctx.fill();
+
+            // Dark bottom face for 3D depth
+            const bottomGradient = ctx.createLinearGradient(x3, y2, WIDTH, y2);
+            bottomGradient.addColorStop(0, '#555555');
+            bottomGradient.addColorStop(1, '#666666');
+            ctx.fillStyle = bottomGradient;
+            ctx.beginPath();
+            ctx.moveTo(x2, y2);
+            ctx.lineTo(x3, y3);
+            ctx.lineTo(x3, y3 + 1);
+            ctx.lineTo(x2, y2 + 1);
+            ctx.closePath();
+            ctx.fill();
+
+            // Main triangle body with enhanced gradient
+            const mainGradient = ctx.createLinearGradient(x3, y1, x3, y2);
+            mainGradient.addColorStop(0, '#FFFFFF');
+            mainGradient.addColorStop(0.2, '#EEEEEE');
+            mainGradient.addColorStop(0.5, '#CCCCCC');
+            mainGradient.addColorStop(0.8, '#AAAAAA');
+            mainGradient.addColorStop(1, '#888888');
+            
+            ctx.fillStyle = mainGradient;
+            ctx.beginPath();
+            ctx.moveTo(x1, y1);
+            ctx.lineTo(x2, y2);
+            ctx.lineTo(x3, y3);
+            ctx.closePath();
+            ctx.fill();
+
+            // Bright top face highlight for 3D
+            const topGradient = ctx.createLinearGradient(x3, y1, WIDTH, y1);
+            topGradient.addColorStop(0, '#DDDDDD');
+            topGradient.addColorStop(1, '#FFFFFF');
+            ctx.fillStyle = topGradient;
+            ctx.beginPath();
+            ctx.moveTo(x1, y1);
+            ctx.lineTo(x3, y3);
+            ctx.lineTo(x3, y3 - 1);
+            ctx.lineTo(x1, y1 - 1);
+            ctx.closePath();
+            ctx.fill();
+
+            // Crisp white highlight on top edge
+            ctx.strokeStyle = '#FFFFFF';
+            ctx.lineWidth = 1.5;
+            ctx.globalAlpha = 0.9;
+            ctx.beginPath();
+            ctx.moveTo(x1, y1 - 1);
+            ctx.lineTo(x3 - 1, y3);
+            ctx.stroke();
+            ctx.globalAlpha = 1.0;
+
+            // Dark edge on bottom for definition
+            ctx.strokeStyle = '#333333';
+            ctx.lineWidth = 1;
+            ctx.beginPath();
+            ctx.moveTo(x2, y2 + 1);
+            ctx.lineTo(x3 + 1, y3);
+            ctx.stroke();
+
+            // Outline for crisp definition
+            ctx.strokeStyle = '#666666';
+            ctx.lineWidth = 0.5;
+            ctx.beginPath();
+            ctx.moveTo(x1, y1);
+            ctx.lineTo(x2, y2);
+            ctx.lineTo(x3, y3);
+            ctx.closePath();
+            ctx.stroke();
+        }
+
+        // Event listener for slider
+        // Trim values: -1 = 100% NOSE DOWN (top), 0 = NEUTRAL (center), +1 = 100% NOSE UP (bottom)
+        trimSlider.addEventListener('input', function() {
+            const value = parseFloat(this.value);
+            valueText.textContent = value.toFixed(2);
+            drawIndicator(value);
+        });
+
+        // Initial draw
+        drawIndicator(0);
+    </script>
+</body>
+</html>
